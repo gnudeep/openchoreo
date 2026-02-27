@@ -14,7 +14,9 @@ import (
 // AuthZConfig holds configuration for authorization initialization
 type AuthZConfig struct {
 	Enabled              bool                       // Enable or disable authorization
-	DatabasePath         string                     // Path to database
+	DatabasePath         string                     // SQLite: path to .db file
+	DatabaseType         string                     // "sqlite" (default) or "postgres"
+	DatabaseDSN          string                     // Postgres DSN (used when DatabaseType == "postgres")
 	DefaultRolesFilePath string                     // Path to default roles YAML file (optional)
 	UserTypeConfigs      []authzcore.UserTypeConfig // Required: User type detection configuration
 	EnableCache          bool                       // Enable authz caching
@@ -32,7 +34,7 @@ func Initialize(config AuthZConfig, logger *slog.Logger) (authzcore.PAP, authzco
 	// Authorization enabled - initialize Casbin enforcer
 	logger.Info("Authorization enabled - initializing Casbin enforcer")
 
-	if config.DatabasePath == "" {
+	if config.DatabaseType != "postgres" && config.DatabasePath == "" {
 		return nil, nil, fmt.Errorf("authz database path is required when authorization is enabled")
 	}
 
@@ -42,6 +44,8 @@ func Initialize(config AuthZConfig, logger *slog.Logger) (authzcore.PAP, authzco
 
 	casbinConfig := casbin.CasbinConfig{
 		DatabasePath:    config.DatabasePath,
+		DatabaseType:    config.DatabaseType,
+		DatabaseDSN:     config.DatabaseDSN,
 		RolesFilePath:   config.DefaultRolesFilePath, // Can be empty, will use embedded default
 		UserTypeConfigs: config.UserTypeConfigs,
 		EnableCache:     config.EnableCache,

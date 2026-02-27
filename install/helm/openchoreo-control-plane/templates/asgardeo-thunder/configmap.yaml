@@ -27,12 +27,43 @@ data:
     database:
       identity:
         type: {{ .Values.asgardeoThunder.config.database.identity.type | quote }}
+        {{- if eq .Values.asgardeoThunder.config.database.identity.type "postgres" }}
+        name: {{ .Values.asgardeoThunder.config.database.identity.name | quote }}
+        hostname: {{ .Values.asgardeoThunder.config.database.identity.host | quote }}
+        port: {{ .Values.asgardeoThunder.config.database.identity.port | int }}
+        username: {{ .Values.asgardeoThunder.config.database.identity.username | quote }}
+        password: {{ .Values.asgardeoThunder.config.database.identity.password | quote }}
+        sslmode: {{ .Values.asgardeoThunder.config.database.identity.sslmode | quote }}
+        {{- else }}
         path: {{ .Values.asgardeoThunder.config.database.identity.path | quote }}
         options: {{ .Values.asgardeoThunder.config.database.identity.options | quote }}
+        {{- end }}
       runtime:
         type: {{ .Values.asgardeoThunder.config.database.runtime.type | quote }}
+        {{- if eq .Values.asgardeoThunder.config.database.runtime.type "postgres" }}
+        name: {{ .Values.asgardeoThunder.config.database.runtime.name | quote }}
+        hostname: {{ .Values.asgardeoThunder.config.database.runtime.host | quote }}
+        port: {{ .Values.asgardeoThunder.config.database.runtime.port | int }}
+        username: {{ .Values.asgardeoThunder.config.database.runtime.username | quote }}
+        password: {{ .Values.asgardeoThunder.config.database.runtime.password | quote }}
+        sslmode: {{ .Values.asgardeoThunder.config.database.runtime.sslmode | quote }}
+        {{- else }}
         path: {{ .Values.asgardeoThunder.config.database.runtime.path | quote }}
         options: {{ .Values.asgardeoThunder.config.database.runtime.options | quote }}
+        {{- end }}
+      user:
+        type: {{ .Values.asgardeoThunder.config.database.user.type | quote }}
+        {{- if eq .Values.asgardeoThunder.config.database.user.type "postgres" }}
+        name: {{ .Values.asgardeoThunder.config.database.user.name | quote }}
+        hostname: {{ .Values.asgardeoThunder.config.database.user.host | quote }}
+        port: {{ .Values.asgardeoThunder.config.database.user.port | int }}
+        username: {{ .Values.asgardeoThunder.config.database.user.username | quote }}
+        password: {{ .Values.asgardeoThunder.config.database.user.password | quote }}
+        sslmode: {{ .Values.asgardeoThunder.config.database.user.sslmode | quote }}
+        {{- else }}
+        path: {{ .Values.asgardeoThunder.config.database.user.path | quote }}
+        options: {{ .Values.asgardeoThunder.config.database.user.options | quote }}
+        {{- end }}
 
     oauth:
       jwt:
@@ -49,6 +80,7 @@ data:
     cors:
       allowed_origins:
         - "https://localhost:9090"
+        - {{ printf "%s://%s%s" (include "openchoreo.protocol" .) (include "openchoreo.consoleHost" .) (include "openchoreo.port" .) | quote }}
         {{- if .Values.asgardeoThunder.ingress.enabled }}
         {{- range .Values.asgardeoThunder.ingress.hosts }}
         - "http{{ if $.Values.asgardeoThunder.ingress.tls }}s{{ end }}://{{ .host }}"

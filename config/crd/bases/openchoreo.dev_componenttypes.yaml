@@ -1,4 +1,3 @@
----
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
@@ -30,19 +29,28 @@ spec:
         description: ComponentType is the Schema for the componenttypes API.
         properties:
           apiVersion:
-            description: |-
-              APIVersion defines the versioned schema of this representation of an object.
-              Servers should convert recognized schemas to the latest internal value, and
+            description: 'APIVersion defines the versioned schema of this representation
+              of an object.
+
+              Servers should convert recognized schemas to the latest internal value,
+              and
+
               may reject unrecognized values.
-              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
             type: string
           kind:
-            description: |-
-              Kind is a string value representing the REST resource this object represents.
-              Servers may infer this from the endpoint the client submits requests to.
+            description: 'Kind is a string value representing the REST resource this
+              object represents.
+
+              Servers may infer this from the endpoint the client submits requests
+              to.
+
               Cannot be updated.
+
               In CamelCase.
-              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
             type: string
           metadata:
             type: object
@@ -50,67 +58,77 @@ spec:
             description: ComponentTypeSpec defines the desired state of ComponentType.
             properties:
               allowedWorkflows:
-                description: |-
-                  AllowedWorkflows restricts which ComponentWorkflow CRs developers can use
-                  for building components of this type. If empty, no ComponentWorkflows are allowed.
-                  References must point to ComponentWorkflow resources, not generic Workflow resources.
+                description: 'AllowedWorkflows restricts which ComponentWorkflow CRs
+                  developers can use
+
+                  for building components of this type. If empty, no ComponentWorkflows
+                  are allowed.
+
+                  References must point to ComponentWorkflow resources, not generic
+                  Workflow resources.'
                 items:
                   type: string
                 type: array
               resources:
-                description: |-
-                  Resources are templates that generate Kubernetes resources dynamically
-                  At least one resource must be defined with an id matching the workloadType
+                description: 'Resources are templates that generate Kubernetes resources
+                  dynamically
+
+                  At least one resource must be defined with an id matching the workloadType'
                 items:
                   description: ResourceTemplate defines a template for generating
                     Kubernetes resources
                   properties:
                     forEach:
-                      description: |-
-                        ForEach enables generating multiple resources from a list using CEL expression
-                        Example: "${spec.configurations}" to iterate over a list
+                      description: 'ForEach enables generating multiple resources
+                        from a list using CEL expression
+
+                        Example: "${spec.configurations}" to iterate over a list'
                       pattern: ^\$\{.+\}$
                       type: string
                     id:
-                      description: |-
-                        ID uniquely identifies this resource within the component type
-                        For the primary workload resource, this must match the workloadType
+                      description: 'ID uniquely identifies this resource within the
+                        component type
+
+                        For the primary workload resource, this must match the workloadType'
                       minLength: 1
                       type: string
                     includeWhen:
-                      description: |-
-                        IncludeWhen is a CEL expression that determines if this resource should be created
+                      description: 'IncludeWhen is a CEL expression that determines
+                        if this resource should be created
+
                         If not specified, the resource is always created
-                        Example: "${spec.autoscaling.enabled}"
+
+                        Example: "${spec.autoscaling.enabled}"'
                       type: string
                     targetPlane:
                       default: dataplane
-                      description: |-
-                        TargetPlane specifies which plane this resource should be deployed to
-                        Defaults to "dataplane" if not specified
+                      description: 'TargetPlane specifies which plane this resource
+                        should be deployed to
+
+                        Defaults to "dataplane" if not specified'
                       enum:
                       - dataplane
                       - observabilityplane
                       type: string
                     template:
-                      description: |-
-                        Template contains the Kubernetes resource with CEL expressions
-                        CEL expressions are enclosed in ${...} and will be evaluated at runtime
+                      description: 'Template contains the Kubernetes resource with
+                        CEL expressions
+
+                        CEL expressions are enclosed in ${...} and will be evaluated
+                        at runtime'
                       type: object
                       x-kubernetes-preserve-unknown-fields: true
                     var:
-                      description: |-
-                        Var is the loop variable name when using forEach
-                        Example: "config" will make each item available as ${config} in templates
+                      description: 'Var is the loop variable name when using forEach
+
+                        Example: "config" will make each item available as ${config}
+                        in templates'
                       pattern: ^[a-zA-Z_][a-zA-Z0-9_]*$
                       type: string
                   required:
                   - id
                   - template
                   type: object
-                  x-kubernetes-validations:
-                  - message: var is required when forEach is specified
-                    rule: '!has(self.forEach) || has(self.var)'
                 minItems: 1
                 type: array
               schema:
@@ -118,31 +136,44 @@ spec:
                   components of this type
                 properties:
                   envOverrides:
-                    description: |-
-                      EnvOverrides can be overridden per environment via ReleaseBinding by platform engineers.
-                      These are also exposed to developers but can be changed per environment.
-                      Same nested map structure and type definition format as Parameters.
+                    description: 'EnvOverrides can be overridden per environment via
+                      ReleaseBinding by platform engineers.
+
+                      These are also exposed to developers but can be changed per
+                      environment.
+
+                      Same nested map structure and type definition format as Parameters.'
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
                   parameters:
-                    description: |-
-                      Parameters are static across environments and exposed as inputs to developers
-                      when creating a Component of this type. This is a nested map structure where
-                      keys are field names and values are either nested maps or type definition strings.
-                      Type definition format: "type | default=value | required=true | enum=val1,val2"
+                    description: 'Parameters are static across environments and exposed
+                      as inputs to developers
+
+                      when creating a Component of this type. This is a nested map
+                      structure where
+
+                      keys are field names and values are either nested maps or type
+                      definition strings.
+
+                      Type definition format: "type | default=value | required=true
+                      | enum=val1,val2"'
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
                   types:
-                    description: |-
-                      Types defines reusable type definitions that can be referenced in schema fields
-                      This is a nested map structure where keys are type names and values are type definitions
+                    description: 'Types defines reusable type definitions that can
+                      be referenced in schema fields
+
+                      This is a nested map structure where keys are type names and
+                      values are type definitions'
                     type: object
                     x-kubernetes-preserve-unknown-fields: true
                 type: object
               workloadType:
-                description: |-
-                  WorkloadType must be one of: deployment, statefulset, cronjob, job, proxy
-                  This determines the primary workload resource type for this component type
+                description: 'WorkloadType must be one of: deployment, statefulset,
+                  cronjob, job, proxy
+
+                  This determines the primary workload resource type for this component
+                  type'
                 enum:
                 - deployment
                 - statefulset

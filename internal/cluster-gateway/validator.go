@@ -102,6 +102,11 @@ func (v *RequestValidator) AllowTarget(target string) {
 	v.allowedTargets[target] = true
 }
 
+// IsAllowedTarget returns true if the given target is in the allowed targets list.
+func (v *RequestValidator) IsAllowedTarget(target string) bool {
+	return v.allowedTargets[target]
+}
+
 func (v *RequestValidator) BlockPath(path string) {
 	v.blockedPaths = append(v.blockedPaths, path)
 }

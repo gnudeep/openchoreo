@@ -7,6 +7,69 @@ All-in-one OpenChoreo setup with all planes running in a single k3d cluster.
 This setup creates one k3d cluster that hosts all OpenChoreo planes, providing a simpler development environment with
 lower resource requirements.
 
+## Prerequisites
+
+Before starting the installation, ensure you have the following tools installed:
+
+### Required Tools
+
+- **Docker** v26.0 or later
+- **k3d** v5.8 or later
+- **kubectl** v1.32 or later
+- **Helm** v3.12 or later
+
+Verify your installation:
+```bash
+docker --version && docker info > /dev/null
+k3d --version
+kubectl version --client
+helm version --short
+```
+
+### Docker Resource Requirements
+
+OpenChoreo requires sufficient resources to run properly:
+
+- **Minimum RAM:** 8 GB
+- **Minimum CPUs:** 4 cores
+
+> [!IMPORTANT]
+> Insufficient resources will cause installation failures with TLS handshake timeouts and slow SQL queries.
+
+#### Configuring Docker Resources
+
+**Docker Desktop (macOS/Windows/Linux):**
+1. Open Docker Desktop → Settings → Resources
+2. Set Memory to at least **8 GB**
+3. Set CPUs to at least **4 cores**
+4. Click "Apply & Restart"
+
+**Colima (macOS/Linux):**
+
+If using Colima as your Docker runtime, configure it with sufficient resources:
+
+```bash
+# Stop Colima if running
+colima stop
+
+# Start with required resources
+colima start --cpu 4 --memory 8
+```
+
+To verify Colima resources:
+```bash
+docker info | grep -E "CPUs|Total Memory"
+```
+
+Expected output:
+```
+ CPUs: 4
+ Total Memory: 7.738GiB
+```
+
+> [!NOTE]
+> Colima users should also set `K3D_FIX_DNS=0` when creating k3d clusters (see Quick Start section below).
+
 ## Quick Start
 
 > [!IMPORTANT]

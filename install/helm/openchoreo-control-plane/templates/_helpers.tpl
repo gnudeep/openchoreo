@@ -235,7 +235,9 @@ Get the port suffix for URLs
 */}}
 {{- define "openchoreo.port" -}}
 {{- if .Values.global.devMode -}}
-:8080
+  {{- if .Values.global.tls.enabled -}}:8443
+  {{- else -}}:8080
+  {{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -247,7 +249,9 @@ Get the external port number (for Thunder config)
 */}}
 {{- define "openchoreo.externalPort" -}}
 {{- if .Values.global.devMode -}}
-8080
+  {{- if .Values.global.tls.enabled -}}8443
+  {{- else -}}8080
+  {{- end -}}
 {{- else if .Values.global.tls.enabled -}}
 443
 {{- else -}}
@@ -273,9 +277,7 @@ Get the scheme (http or https) - alias for protocol
 Check if HTTP-only mode (no TLS)
 */}}
 {{- define "openchoreo.httpOnly" -}}
-{{- if .Values.global.devMode -}}
-true
-{{- else if .Values.global.tls.enabled -}}
+{{- if .Values.global.tls.enabled -}}
 false
 {{- else -}}
 true

@@ -65,6 +65,8 @@ func main() {
 	authzConfig := authz.AuthZConfig{
 		Enabled:              os.Getenv("AUTHZ_ENABLED") == "true",
 		DatabasePath:         os.Getenv("AUTHZ_DATABASE_PATH"),
+		DatabaseType:         os.Getenv("AUTHZ_DATABASE_TYPE"),
+		DatabaseDSN:          os.Getenv("AUTHZ_DATABASE_DSN"),
 		DefaultRolesFilePath: os.Getenv("AUTHZ_DEFAULT_ROLES_FILE_PATH"),
 		UserTypeConfigs:      cfg.Authz.UserTypes,
 		EnableCache:          false,

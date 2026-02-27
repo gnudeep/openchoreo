@@ -1,9 +1,12 @@
 # Helm values for OpenChoreo Control Plane in k3d single-cluster setup
-# Note: devMode adds :8080 to URLs (k3d port mapping), disables HTTPS
+# Note: devMode adds port suffix to URLs (k3d port mapping)
+# With tls.enabled=true, devMode uses :8443; without TLS it uses :8080
 
 global:
   baseDomain: openchoreo.localhost
   devMode: true
+  tls:
+    enabled: true
   # Use k3d's built-in Traefik ingress class
   ingressClassName: traefik
 
@@ -11,10 +14,9 @@ global:
 traefik:
   enabled: false
 
-# Common security configuration
-security:
-  oidc:
-    authorizationUrl: http://thunder.openchoreo.localhost:8080/oauth2/authorize
+# Enable PostgreSQL for local dev
+postgresql:
+  enabled: true
 
 # Enable cluster gateway for agent-based data plane communication
 clusterGateway:
@@ -25,3 +27,61 @@ clusterGateway:
 controllerManager:
   clusterGateway:
     enabled: true
+
+# TLS for Backstage (UI) ingress
+backstage:
+  ingress:
+    tls:
+      - secretName: openchoreo-tls-localhost
+        hosts:
+          - openchoreo.localhost
+
+# TLS for Thunder (IDP) ingress
+asgardeoThunder:
+  persistence:
+    database:
+      enabled: false   # disable SQLite PVC when using PostgreSQL
+  config:
+    database:
+      identity:
+        type: "postgres"
+        name: "thunderdb"
+        host: "openchoreo-postgresql"
+        port: 5432
+        username: "openchoreo"
+        password: "openchoreo"
+        sslmode: "disable"
+      runtime:
+        type: "postgres"
+        name: "runtimedb"
+        host: "openchoreo-postgresql"
+        port: 5432
+        username: "openchoreo"
+        password: "openchoreo"
+        sslmode: "disable"
+      user:
+        type: "postgres"
+        name: "userdb"
+        host: "openchoreo-postgresql"
+        port: 5432
+        username: "openchoreo"
+        password: "openchoreo"
+        sslmode: "disable"
+  ingress:
+    tls:
+      - secretName: openchoreo-tls-localhost
+        hosts:
+          - thunder.openchoreo.localhost
+
+# TLS for OpenChoreo API ingress
+openchoreoApi:
+  ingress:
+    tls:
+      - secretName: openchoreo-tls-localhost
+        hosts:
+          - api.openchoreo.localhost
+
+security:
+  authz:
+    databaseType: "postgres"
+    databaseDSN: "host=openchoreo-postgresql port=5432 user=openchoreo password=openchoreo dbname=casbindb sslmode=disable"

@@ -45,7 +45,14 @@ spec:
               dataPlaneRef:
                 description: DataPlaneRef references the DataPlane for this environment.
                   Immutable once set.
-                type: string
+                properties:
+                  kind:
+                    description: Kind of the DataPlane resource (e.g. DataPlane).
+                    type: string
+                  name:
+                    description: Name of the DataPlane resource.
+                    type: string
+                type: object
               gateway:
                 properties:
                   dnsPrefix:
@@ -66,7 +73,7 @@ spec:
             type: object
             x-kubernetes-validations:
             - message: dataPlaneRef is immutable once set
-              rule: '!has(oldSelf.dataPlaneRef) || size(oldSelf.dataPlaneRef) == 0
+              rule: '!has(oldSelf.dataPlaneRef) || !has(oldSelf.dataPlaneRef.name)
                 || oldSelf.dataPlaneRef == self.dataPlaneRef'
           status:
             description: EnvironmentStatus defines the observed state of Environment.

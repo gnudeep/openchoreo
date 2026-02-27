@@ -9,6 +9,7 @@ import (
 
 	gormadapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/glebarez/sqlite"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -34,7 +35,7 @@ type Action struct {
 	Action string `gorm:"type:text;uniqueIndex;not null"`
 }
 
-// InitializeSQLite initializes a SQLite database connection
+// initializeSQLite initializes a SQLite database connection
 func initializeSQLite(dbPath string) (*gorm.DB, error) {
 	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
 	if err != nil {
@@ -43,12 +44,27 @@ func initializeSQLite(dbPath string) (*gorm.DB, error) {
 	return db, nil
 }
 
-// NewAdapter creates a new gorm adapter with custom schema for Casbin
-// It initializes SQLite and auto-migrates the casbin_rule and actions tables
-// Returns the adapter and DB instance for use with ActionRepository
-func newAdapter(dbPath string, rolesFilePath string, logger *slog.Logger) (*gormadapter.Adapter, *gorm.DB, error) {
-	// Initialize SQLite database
-	db, err := initializeSQLite(dbPath)
+// initializePostgres initializes a PostgreSQL database connection
+func initializePostgres(dsn string) (*gorm.DB, error) {
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to open postgres database: %w", err)
+	}
+	return db, nil
+}
+
+// newAdapter creates a new gorm adapter with custom schema for Casbin.
+// It initializes the database (SQLite or PostgreSQL) and auto-migrates the tables.
+// Returns the adapter and DB instance for use with ActionRepository.
+func newAdapter(dbType, dbPath, dbDSN string, rolesFilePath string, logger *slog.Logger) (*gormadapter.Adapter, *gorm.DB, error) {
+	var db *gorm.DB
+	var err error
+	switch dbType {
+	case "postgres":
+		db, err = initializePostgres(dbDSN)
+	default:
+		db, err = initializeSQLite(dbPath)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

@@ -22,7 +22,7 @@ func TestNewAdapter(t *testing.T) {
 		t.Fatal("database file should not exist before creation")
 	}
 
-	adapter, db, err := newAdapter(dbPath, "", logger)
+	adapter, db, err := newAdapter("sqlite", dbPath, "", "", logger)
 	if err != nil {
 		t.Fatalf("failed to create adapter: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestSeedInitialData_Idempotent(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 
 	// First seeding (happens during adapter creation)
-	_, db, err := newAdapter(dbPath, "", logger)
+	_, db, err := newAdapter("sqlite", dbPath, "", "", logger)
 	if err != nil {
 		t.Fatalf("failed to create adapter: %v", err)
 	}

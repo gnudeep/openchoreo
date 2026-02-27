@@ -80,11 +80,12 @@ spec:
                     "{{ $url }}"
                     {{- end }}
                     {{- else }}
-                    "{{ include "openchoreo.protocol" . }}://{{ include "openchoreo.consoleHost" . }}{{ include "openchoreo.port" . }}/api/auth/default-idp/handler/frame"
+                    "{{ include "openchoreo.protocol" . }}://{{ include "openchoreo.consoleHost" . }}{{ include "openchoreo.port" . }}/api/auth/openchoreo-auth/handler/frame"
                     {{- end }}
                   ],
                   "grant_types": [
-                    "authorization_code"
+                    "authorization_code",
+                    "client_credentials"
                   ],
                   "response_types": [
                     "code"

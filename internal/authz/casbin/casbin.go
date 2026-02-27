@@ -33,7 +33,9 @@ type CasbinEnforcer struct {
 
 // CasbinConfig holds configuration for the Casbin enforcer
 type CasbinConfig struct {
-	DatabasePath      string                     // Required: Path to SQLite database path
+	DatabasePath      string                     // SQLite: path to .db file (used when DatabaseType != "postgres")
+	DatabaseType      string                     // "sqlite" (default) or "postgres"
+	DatabaseDSN       string                     // Postgres DSN e.g. "host=... user=... dbname=... sslmode=..."
 	RolesFilePath     string                     // Optional: Path to roles YAML file (falls back to embedded if empty)
 	UserTypeConfigs   []authzcore.UserTypeConfig // Required: User type detection configuration
 	EnableCache       bool                       // Optional: Enable policy cache (default: false)
@@ -48,8 +50,14 @@ const (
 
 // NewCasbinEnforcer creates a new Casbin-based authorizer
 func NewCasbinEnforcer(config CasbinConfig, logger *slog.Logger) (*CasbinEnforcer, error) {
-	if config.DatabasePath == "" {
-		return nil, fmt.Errorf("DatabasePath is required in CasbinConfig")
+	if config.DatabaseType == "postgres" {
+		if config.DatabaseDSN == "" {
+			return nil, fmt.Errorf("DatabaseDSN is required in CasbinConfig when DatabaseType is postgres")
+		}
+	} else {
+		if config.DatabasePath == "" {
+			return nil, fmt.Errorf("DatabasePath is required in CasbinConfig")
+		}
 	}
 
 	if len(config.UserTypeConfigs) == 0 {
@@ -73,8 +81,8 @@ func NewCasbinEnforcer(config CasbinConfig, logger *slog.Logger) (*CasbinEnforce
 		return nil, fmt.Errorf("failed to load embedded casbin model: %w", err)
 	}
 
-	// Create adapter with configured database path and roles file
-	adapter, db, err := newAdapter(config.DatabasePath, config.RolesFilePath, logger)
+	// Create adapter with configured database and roles file
+	adapter, db, err := newAdapter(config.DatabaseType, config.DatabasePath, config.DatabaseDSN, config.RolesFilePath, logger)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create casbin adapter: %w", err)
 	}

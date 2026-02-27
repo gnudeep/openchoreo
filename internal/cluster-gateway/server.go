@@ -335,17 +335,21 @@ func (s *Server) handleHTTPTunnelResponse(planeName string, resp *messaging.HTTP
 }
 
 // handleHTTPProxy handles HTTP proxy requests to data plane services
-// URL format: /api/proxy/{planeType}/{planeName}/{target}/{path...}
+// Supports two URL formats:
+//   - Old format (4-part): /api/proxy/{planeType}/{planeName}/{target}/{path...}
+//   - New format (6-part): /api/proxy/{planeType}/{planeID}/{crNamespace}/{crName}/{target}/{path...}
+//
 // Examples:
 //   - /api/proxy/dataplane/my-dataplane/k8s/api/v1/pods
 //   - /api/proxy/buildplane/default/k8s/api/v1/namespaces
+//   - /api/proxy/dataplane/default/wso2-cloud/default/k8s/api/v1/namespaces
 func (s *Server) handleHTTPProxy(w http.ResponseWriter, r *http.Request) {
 	requestID := getOrGenerateRequestID(r)
 	logger := s.logger.With("requestId", requestID)
 
-	// Parse URL: /api/proxy/{planeType}/{planeName}/{target}/{path...}
+	// Parse URL - support both old 4-part and new 6-part formats
 	path := strings.TrimPrefix(r.URL.Path, "/api/proxy/")
-	parts := strings.SplitN(path, "/", 4)
+	parts := strings.Split(path, "/")
 
 	if len(parts) < 4 {
 		logger.Warn("invalid proxy URL format",
@@ -356,10 +360,30 @@ func (s *Server) handleHTTPProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	planeType := parts[0]
-	planeName := parts[1]
-	target := parts[2]
-	targetPath := "/" + parts[3]
+	var planeType, planeName, target, targetPath string
+
+	// Detect format: if parts[2] is a known target, use old 4-part format.
+	// Otherwise try new 6-part format where target is at parts[4].
+	if s.validator.IsAllowedTarget(parts[2]) {
+		// Old format: /api/proxy/{planeType}/{planeName}/{target}/{path...}
+		planeType = parts[0]
+		planeName = parts[1]
+		target = parts[2]
+		targetPath = "/" + strings.Join(parts[3:], "/")
+	} else if len(parts) >= 6 && s.validator.IsAllowedTarget(parts[4]) {
+		// New format: /api/proxy/{planeType}/{planeID}/{crNamespace}/{crName}/{target}/{path...}
+		planeType = parts[0]
+		planeName = parts[1]
+		// parts[2] = crNamespace, parts[3] = crName (metadata only, used for future authorization)
+		target = parts[4]
+		targetPath = "/" + strings.Join(parts[5:], "/")
+	} else {
+		logger.Warn("invalid proxy URL format: cannot determine target",
+			"path", r.URL.Path,
+		)
+		http.Error(w, "invalid proxy URL format: /api/proxy/{planeType}/{planeName}/{target}/{path}", http.StatusBadRequest)
+		return
+	}
 
 	if err := s.validator.ValidateRequest(r, target, targetPath); err != nil {
 		var valErr *ValidationError
