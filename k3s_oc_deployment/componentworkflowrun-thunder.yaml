@@ -1,0 +1,21 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentWorkflowRun
+metadata:
+  name: thunder-build-01
+  namespace: wso2-cloud
+spec:
+  owner:
+    projectName: thunder
+    componentName: thunder
+  workflow:
+    name: docker-thunder
+    systemParameters:
+      repository:
+        url: https://github.com/asgardeo/thunder
+        revision:
+          branch: main
+        appPath: .
+    parameters:
+      docker:
+        context: .
+        filePath: ./Dockerfile

@@ -1,0 +1,63 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: development
+  namespace: wso2-cloud
+  labels:
+    openchoreo.dev/name: development
+  annotations:
+    openchoreo.dev/display-name: Development
+    openchoreo.dev/description: Development
+spec:
+  dataPlaneRef: default
+  gateway:
+    dnsPrefix: dev
+  isProduction: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: qa
+  namespace: wso2-cloud
+  labels:
+    openchoreo.dev/name: qa
+  annotations:
+    openchoreo.dev/display-name: QA
+    openchoreo.dev/description: QA
+spec:
+  dataPlaneRef: default
+  gateway:
+    dnsPrefix: qa
+  isProduction: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: preproduction
+  namespace: wso2-cloud
+  labels:
+    openchoreo.dev/name: preproduction
+  annotations:
+    openchoreo.dev/display-name: Pre-Production
+    openchoreo.dev/description: Pre-Production
+spec:
+  dataPlaneRef: default
+  gateway:
+    dnsPrefix: preprod
+  isProduction: false
+---
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  name: production
+  namespace: wso2-cloud
+  labels:
+    openchoreo.dev/name: production
+  annotations:
+    openchoreo.dev/display-name: Production
+    openchoreo.dev/description: Production
+spec:
+  dataPlaneRef: default
+  gateway:
+    dnsPrefix: prod
+  isProduction: true

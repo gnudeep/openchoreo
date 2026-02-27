@@ -1,0 +1,10 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Organization
+metadata:
+  name: wso2-cloud
+  labels:
+    openchoreo.dev/name: wso2-cloud
+  annotations:
+    openchoreo.dev/display-name: WSO2 Cloud
+    openchoreo.dev/description: Organization for WSO2 Cloud
+spec: {}
