@@ -1,0 +1,57 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ComponentWorkflow
+metadata:
+  name: docker-thunder
+  namespace: wso2-cloud
+  annotations:
+    openchoreo.dev/description: "Docker workflow for Thunder without ctx references"
+spec:
+  schema:
+    systemParameters:
+      repository:
+        url: string
+        revision:
+          branch: string
+          commit: string
+        appPath: string
+    parameters:
+      docker:
+        context: string
+        filePath: string
+  runTemplate:
+    apiVersion: argoproj.io/v1alpha1
+    kind: Workflow
+    metadata:
+      name: ${oc_generate_name(["thunder-build", systemParameters.repository.revision.branch])}
+      namespace: openchoreo-ci-wso2-cloud
+    spec:
+      arguments:
+        parameters:
+          - name: component-name
+            value: thunder
+          - name: project-name
+            value: thunder
+          - name: git-repo
+            value: ${systemParameters.repository.url}
+          - name: branch
+            value: ${systemParameters.repository.revision.branch}
+          - name: commit
+            value: ${systemParameters.repository.revision.commit}
+          - name: app-path
+            value: ${systemParameters.repository.appPath}
+          - name: docker-context
+            value: ${parameters.docker.context}
+          - name: dockerfile-path
+            value: ${parameters.docker.filePath}
+          - name: registry-url
+            value: gcr.io/openchoreo-dev/images
+          - name: build-timeout
+            value: "30m"
+          - name: image-name
+            value: thunder-image
+          - name: image-tag
+            value: v1
+      serviceAccountName: workflow-sa
+      workflowTemplateRef:
+        clusterScope: true
+        name: docker

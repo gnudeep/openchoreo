@@ -1,0 +1,128 @@
+# Copyright (c) 2025, WSO2 LLC. (https://www.wso2.com).
+#
+# WSO2 LLC. licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+server:
+  hostname: "0.0.0.0"
+  port: {{ .Values.configuration.server.port }}
+  http_only: {{ .Values.configuration.server.httpOnly }}
+  public_url: {{ .Values.configuration.server.publicUrl | quote }}
+
+gate_client:
+  hostname: {{ .Values.configuration.gateClient.hostname | quote }}
+  port: {{ .Values.configuration.gateClient.port }}
+  scheme: {{ .Values.configuration.gateClient.scheme | quote }}
+  login_path: {{ .Values.configuration.gateClient.loginPath | quote }}
+  error_path: {{ .Values.configuration.gateClient.errorPath | quote }}
+
+tls:
+  min_version: {{ .Values.configuration.tls.minVersion | quote }}
+  cert_file: {{ .Values.configuration.tls.certFile | quote }}
+  key_file: {{ .Values.configuration.tls.keyFile | quote }}
+
+crypto:
+  encryption:
+    key: {{ .Values.configuration.crypto.encryption.key | quote }}
+  password_hashing:
+    algorithm: {{ .Values.configuration.crypto.passwordHashing.algorithm | quote }}
+    parameters:
+      iterations: {{ .Values.configuration.crypto.passwordHashing.parameters.iterations }}
+      key_size: {{ .Values.configuration.crypto.passwordHashing.parameters.keySize }}
+      salt_size: {{ .Values.configuration.crypto.passwordHashing.parameters.saltSize }}
+  keys:
+  {{- range .Values.configuration.crypto.keys }}
+    - id: {{ .id | quote }}
+      cert_file: {{ .certFile | quote }}
+      key_file: {{ .keyFile | quote }}
+  {{- end }}
+
+database:
+  identity:
+    type: {{ .Values.configuration.database.identity.type | quote }}
+    {{- if eq .Values.configuration.database.identity.type "sqlite" }}
+    path: {{ .Values.configuration.database.identity.sqlitePath | quote }}
+    options: {{ .Values.configuration.database.identity.sqliteOptions | quote }}
+    {{- else }}
+    hostname: {{ .Values.configuration.database.identity.host | quote }}
+    port: {{ .Values.configuration.database.identity.port }}
+    name: {{ .Values.configuration.database.identity.name | quote }}
+    username: {{ .Values.configuration.database.identity.username | quote }}
+    password: {{ "{{.DB_IDENTITY_PASSWORD}}" | quote }}
+    sslmode: {{ .Values.configuration.database.identity.sslmode | quote }}
+    {{- end }}
+  runtime:
+    type: {{ .Values.configuration.database.runtime.type | quote }}
+    {{- if eq .Values.configuration.database.runtime.type "sqlite" }}
+    path: {{ .Values.configuration.database.runtime.sqlitePath | quote }}
+    options: {{ .Values.configuration.database.runtime.sqliteOptions | quote }}
+    {{- else }}
+    hostname: {{ .Values.configuration.database.runtime.host | quote }}
+    port: {{ .Values.configuration.database.runtime.port }}
+    name: {{ .Values.configuration.database.runtime.name | quote }}
+    username: {{ .Values.configuration.database.runtime.username | quote }}
+    password: {{ "{{.DB_RUNTIME_PASSWORD}}" | quote }}
+    sslmode: {{ .Values.configuration.database.runtime.sslmode | quote }}
+    {{- end }}
+  user:
+    type: {{ .Values.configuration.database.user.type | quote }}
+    {{- if eq .Values.configuration.database.user.type "sqlite" }}
+    path: {{ .Values.configuration.database.user.sqlitePath | quote }}
+    options: {{ .Values.configuration.database.user.sqliteOptions | quote }}
+    {{- else }}
+    hostname: {{ .Values.configuration.database.user.host | quote }}
+    port: {{ .Values.configuration.database.user.port }}
+    name: {{ .Values.configuration.database.user.name | quote }}
+    username: {{ .Values.configuration.database.user.username | quote }}
+    password: {{ "{{.DB_USER_PASSWORD}}" | quote }}
+    sslmode: {{ .Values.configuration.database.user.sslmode | quote }}
+    {{- end }}    
+
+cache:
+  disabled: {{ .Values.configuration.cache.disabled }}
+  type: {{ .Values.configuration.cache.type | quote }}
+  size: {{ .Values.configuration.cache.size }}
+  ttl: {{ .Values.configuration.cache.ttl }}
+  eviction_policy: {{ .Values.configuration.cache.evictionPolicy | quote }}
+  cleanup_interval: {{ .Values.configuration.cache.cleanupInterval }}
+
+jwt:
+  issuer: {{ .Values.configuration.jwt.issuer | quote }}
+  validity_period: {{ .Values.configuration.jwt.validityPeriod }}
+  audience: {{ .Values.configuration.jwt.audience | quote }}
+  preferred_key_id: {{ .Values.configuration.jwt.preferredKeyId | quote }}
+
+oauth:
+  refresh_token:
+    renew_on_grant: {{ .Values.configuration.oauth.refreshToken.renewOnGrant }}
+    validity_period: {{ .Values.configuration.oauth.refreshToken.validityPeriod }}
+  authorization_code:
+    validity_period: {{ .Values.configuration.oauth.authorizationCode.validityPeriod }}
+
+flow:
+  default_auth_flow_handle: {{ .Values.configuration.flow.defaultAuthFlowHandle | quote }}
+  max_version_history: {{ .Values.configuration.flow.maxVersionHistory }}
+  auto_infer_registration: {{ .Values.configuration.flow.autoInferRegistration }}
+
+cors:
+  allowed_origins:
+  {{- range .Values.configuration.cors.allowedOrigins }}
+    - {{ . | quote }}
+  {{- end }}
+
+passkey:
+  allowed_origins:
+  {{- range .Values.configuration.passkey.allowedOrigins }}
+    - {{ . | quote }}
+  {{- end }}

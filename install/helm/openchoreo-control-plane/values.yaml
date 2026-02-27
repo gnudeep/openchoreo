@@ -3104,3 +3104,105 @@ gateway:
     #       description: Secret name containing the TLS certificate
     # @schema
     certificateRefs: []
+
+# @schema
+# type: object
+# description: Bundled PostgreSQL configuration. When enabled, deploys a single-replica PostgreSQL 16 StatefulSet that can be used by Thunder and other components.
+# @schema
+postgresql:
+  # @schema
+  # type: boolean
+  # description: Enable the bundled PostgreSQL StatefulSet.
+  # default: false
+  # @schema
+  enabled: false
+
+  # @schema
+  # type: object
+  # description: PostgreSQL container image
+  # @schema
+  image:
+    # @schema
+    # type: string
+    # description: Image repository
+    # default: postgres
+    # @schema
+    repository: postgres
+    # @schema
+    # type: string
+    # description: Image tag (PostgreSQL version)
+    # default: "16"
+    # @schema
+    tag: "16"
+
+  # @schema
+  # type: object
+  # description: Authentication credentials for PostgreSQL
+  # @schema
+  auth:
+    # @schema
+    # type: string
+    # description: Username for the openchoreo database user
+    # default: openchoreo
+    # @schema
+    username: "openchoreo"
+    # @schema
+    # type: string
+    # description: Password for the openchoreo database user
+    # default: openchoreo
+    # @schema
+    password: "openchoreo"
+    # @schema
+    # type: string
+    # description: Password for the postgres superuser
+    # default: postgres
+    # @schema
+    postgresPassword: "postgres"
+
+  # @schema
+  # type: object
+  # description: Persistence configuration for PostgreSQL data
+  # @schema
+  persistence:
+    # @schema
+    # type: boolean
+    # description: Enable a PersistentVolumeClaim for data storage
+    # default: true
+    # @schema
+    enabled: true
+    # @schema
+    # type: string
+    # description: Requested storage size
+    # default: 2Gi
+    # @schema
+    size: 2Gi
+    # @schema
+    # type: string
+    # description: StorageClass name (empty string = cluster default)
+    # default: ""
+    # @schema
+    storageClassName: ""
+
+  # @schema
+  # type: object
+  # description: Resource requests and limits for the PostgreSQL pod
+  # @schema
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  # @schema
+  # type: object
+  # description: Service configuration
+  # @schema
+  service:
+    # @schema
+    # type: integer
+    # description: PostgreSQL service port
+    # default: 5432
+    # @schema
+    port: 5432

@@ -1,0 +1,13 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Project
+metadata:
+  name: thunder
+  namespace: wso2-cloud
+  labels:
+    openchoreo.dev/name: thunder
+    openchoreo.dev/organization: wso2-cloud
+  annotations:
+    openchoreo.dev/display-name: Thunder
+    openchoreo.dev/description: Thunder project in wso2-cloud org
+spec:
+  deploymentPipelineRef: default

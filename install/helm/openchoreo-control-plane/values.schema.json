@@ -3698,6 +3698,116 @@
       "required": [],
       "title": "webhookService",
       "type": "object"
+    },
+    "postgresql": {
+      "additionalProperties": false,
+      "description": "Bundled PostgreSQL configuration. When enabled, deploys a single-replica PostgreSQL 16 StatefulSet.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Enable the bundled PostgreSQL StatefulSet.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "image": {
+          "additionalProperties": false,
+          "description": "PostgreSQL container image",
+          "properties": {
+            "repository": {
+              "default": "postgres",
+              "description": "Image repository",
+              "title": "repository",
+              "type": "string"
+            },
+            "tag": {
+              "default": "16",
+              "description": "Image tag (PostgreSQL version)",
+              "title": "tag",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "image",
+          "type": "object"
+        },
+        "auth": {
+          "additionalProperties": false,
+          "description": "Authentication credentials for PostgreSQL",
+          "properties": {
+            "username": {
+              "default": "openchoreo",
+              "description": "Username for the openchoreo database user",
+              "title": "username",
+              "type": "string"
+            },
+            "password": {
+              "default": "openchoreo",
+              "description": "Password for the openchoreo database user",
+              "title": "password",
+              "type": "string"
+            },
+            "postgresPassword": {
+              "default": "postgres",
+              "description": "Password for the postgres superuser",
+              "title": "postgresPassword",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "auth",
+          "type": "object"
+        },
+        "persistence": {
+          "additionalProperties": false,
+          "description": "Persistence configuration for PostgreSQL data",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "Enable a PersistentVolumeClaim for data storage",
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "size": {
+              "default": "2Gi",
+              "description": "Requested storage size",
+              "title": "size",
+              "type": "string"
+            },
+            "storageClassName": {
+              "default": "",
+              "description": "StorageClass name (empty string = cluster default)",
+              "title": "storageClassName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "persistence",
+          "type": "object"
+        },
+        "resources": {
+          "description": "Resource requests and limits for the PostgreSQL pod",
+          "title": "resources",
+          "type": "object"
+        },
+        "service": {
+          "additionalProperties": false,
+          "description": "Service configuration",
+          "properties": {
+            "port": {
+              "default": 5432,
+              "description": "PostgreSQL service port",
+              "title": "port",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "service",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "postgresql",
+      "type": "object"
     }
   },
   "required": [],

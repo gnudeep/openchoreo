@@ -1,0 +1,24 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: DeploymentPipeline
+metadata:
+  name: default
+  namespace: wso2-cloud
+  labels:
+    openchoreo.dev/name: default
+  annotations:
+    openchoreo.dev/display-name: Deployment Pipeline
+    openchoreo.dev/description: Deployment pipeline with dev, qa, pre-prod, and prod
+spec:
+  promotionPaths:
+    - sourceEnvironmentRef: development
+      targetEnvironmentRefs:
+        - name: qa
+          requiresApproval: false
+    - sourceEnvironmentRef: qa
+      targetEnvironmentRefs:
+        - name: preproduction
+          requiresApproval: true
+    - sourceEnvironmentRef: preproduction
+      targetEnvironmentRefs:
+        - name: production
+          requiresApproval: true

@@ -1,0 +1,188 @@
+{{- if .Values.backstage.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "openchoreo-control-plane.fullname" . }}-ui
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "openchoreo-control-plane.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backstage
+spec:
+  replicas: {{ .Values.backstage.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: backstage
+      {{- include "openchoreo-control-plane.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: backstage
+        {{- include "openchoreo-control-plane.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "openchoreo-control-plane.backstage.serviceAccountName" . }}
+      {{- if .Values.backstage.priorityClass.create }}
+      priorityClassName: {{ .Values.backstage.priorityClass.name }}
+      {{- end }}
+      {{- with .Values.backstage.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backstage.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backstage.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backstage.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.backstage.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: backstage
+        image: "{{ .Values.backstage.image.repository }}:{{ .Values.backstage.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.backstage.image.pullPolicy }}
+        args:
+        - "node"
+        - "packages/backend"
+        - "--config"
+        - "app-config.yaml"
+        - "--config"
+        - "app-config.ci.yaml"
+        ports:
+        - containerPort: 7007
+          name: http
+          protocol: TCP
+        env:
+        {{- with (concat (.Values.backstage.env | default list) (.Values.backstage.extraEnv | default list)) }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        - name: OPENCHOREO_API_URL
+          value: {{ .Values.backstage.openchoreoApi.url | default (printf "http://%s-api.%s.svc.cluster.local:8080/api/v1" (include "openchoreo-control-plane.fullname" .) .Release.Namespace) }}
+        - name: BACKSTAGE_BASE_URL
+          value: {{ .Values.backstage.baseUrl | default (printf "%s://%s%s" (include "openchoreo.protocol" .) (include "openchoreo.consoleHost" .) (include "openchoreo.port" .)) }}
+        - name: BACKEND_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "openchoreo-control-plane.backstage.secretName" . }}
+              key: backend-secret
+        {{- if .Values.thunder.enabled }}
+        # Thunder-specific configuration
+        - name: THUNDER_BASE_URL
+          value: {{ .Values.backstage.thunder.baseUrl | default (printf "%s://%s%s" (include "openchoreo.protocol" .) (include "openchoreo.thunderHost" .) (include "openchoreo.port" .)) }}
+        {{- if .Values.backstage.thunder.token }}
+        - name: THUNDER_TOKEN
+          value: {{ .Values.backstage.thunder.token | quote }}
+        {{- end }}
+        {{- end }}
+        # Common security and OAuth configuration
+        # OIDC Discovery URL (optional) - enables auto-discovery of OAuth endpoints
+        {{- if .Values.security.oidc.wellKnownEndpoint }}
+        - name: OPENCHOREO_AUTH_METADATA_URL
+          value: {{ .Values.security.oidc.wellKnownEndpoint | quote }}
+        {{- end }}
+        # Explicit OAuth2 endpoints (fallback if OIDC discovery not configured)
+        - name: OPENCHOREO_AUTH_AUTHORIZATION_URL
+          value: {{ .Values.security.oidc.authorizationUrl | default (printf "%s://%s%s/oauth2/authorize" (include "openchoreo.protocol" .) (include "openchoreo.thunderHost" .) (include "openchoreo.port" .)) }}
+        - name: OPENCHOREO_AUTH_TOKEN_URL
+          value: {{ .Values.security.oidc.tokenUrl | default (printf "%s/oauth2/token" (include "openchoreo.thunderInternalUrl" .)) }}
+        - name: OPENCHOREO_AUTH_CLIENT_ID
+          value: {{ .Values.backstage.auth.clientId | quote }}
+        - name: OPENCHOREO_AUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "openchoreo-control-plane.backstage.secretName" . }}
+              key: client-secret
+        # Feature flags for OpenChoreo functionality
+        - name: OPENCHOREO_FEATURES_WORKFLOWS_ENABLED
+          value: {{ .Values.backstage.features.workflows.enabled | quote }}
+        - name: OPENCHOREO_FEATURES_OBSERVABILITY_ENABLED
+          value: {{ .Values.backstage.features.observability.enabled | quote }}
+        - name: OPENCHOREO_FEATURES_AUTH_ENABLED
+          value: {{ .Values.security.enabled | quote }}
+        - name: OPENCHOREO_FEATURES_AUTHZ_ENABLED
+          value: {{ .Values.security.authz.enabled | quote }}
+        # External CI Platform Integrations
+        # Jenkins: requires jenkins.io/job-full-name annotation on entity
+        - name: JENKINS_BASE_URL
+          value: {{ .Values.backstage.externalCI.jenkins.baseUrl | quote }}
+        - name: JENKINS_USERNAME
+          value: {{ .Values.backstage.externalCI.jenkins.username | quote }}
+        - name: JENKINS_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "openchoreo-control-plane.fullname" . }}-backstage-secrets
+              key: jenkins-api-key
+        # Database configuration
+        {{- if eq .Values.backstage.database.type "sqlite" }}
+        - name: DATABASE_CLIENT
+          value: "better-sqlite3"
+        - name: SQLITE_STORAGE_DIR
+          value: {{ .Values.backstage.database.sqlite.mountPath | quote }}
+        {{- else if eq .Values.backstage.database.type "postgresql" }}
+        - name: DATABASE_CLIENT
+          value: "pg"
+        - name: POSTGRES_HOST
+          value: {{ .Values.backstage.database.postgresql.host | quote }}
+        - name: POSTGRES_PORT
+          value: {{ .Values.backstage.database.postgresql.port | quote }}
+        - name: POSTGRES_USER
+          value: {{ .Values.backstage.database.postgresql.user | quote }}
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "openchoreo-control-plane.backstage.secretName" . }}
+              key: postgres-password
+        - name: POSTGRES_DB
+          value: {{ .Values.backstage.database.postgresql.database | quote }}
+        {{- if .Values.backstage.database.postgresql.ssl }}
+        - name: PGSSLMODE
+          value: "require"
+        {{- end }}
+        {{- end }}
+        livenessProbe:
+          httpGet:
+            path: /healthcheck
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /healthcheck
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        resources:
+          {{- toYaml .Values.backstage.resources | nindent 12 }}
+        {{- with .Values.backstage.containerSecurityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+        {{- if eq .Values.backstage.database.type "sqlite" }}
+        - name: backstage-db
+          mountPath: {{ .Values.backstage.database.sqlite.mountPath }}
+        {{- end }}
+        - name: ci-config
+          mountPath: /app/app-config.ci.yaml
+          subPath: app-config.ci.yaml
+          readOnly: true
+      volumes:
+      {{- if eq .Values.backstage.database.type "sqlite" }}
+      - name: backstage-db
+        {{- if .Values.backstage.database.sqlite.persistence.enabled }}
+        persistentVolumeClaim:
+          claimName: {{ include "openchoreo-control-plane.fullname" . }}-backstage-db
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      {{- end }}
+      - name: ci-config
+        configMap:
+          name: {{ include "openchoreo-control-plane.fullname" . }}-backstage-ci-config
+{{- end }}

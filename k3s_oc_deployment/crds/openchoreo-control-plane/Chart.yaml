@@ -1,0 +1,35 @@
+apiVersion: v2
+appVersion: v0.14.0
+dependencies:
+- condition: gatewayController.enabled
+  name: kgateway-crds
+  repository: oci://cr.kgateway.dev/kgateway-dev/charts
+  version: v2.1.1
+- alias: gateway
+  condition: gatewayController.enabled
+  name: kgateway
+  repository: oci://cr.kgateway.dev/kgateway-dev/charts
+  version: v2.1.1
+- condition: thunder.enabled
+  name: thunder
+  repository: oci://ghcr.io/asgardeo/helm-charts
+  version: 0.21.0
+description: A Helm chart for OpenChoreo Control Plane
+home: https://github.com/openchoreo/openchoreo
+icon: https://openchoreo.dev/img/openchoreo-logo.svg
+keywords:
+- openchoreo
+- internal-developer-platform
+- idp
+- kubernetes
+- developer-experience
+- devops
+- platform-engineering
+maintainers:
+- name: OpenChoreo Team
+  url: https://github.com/openchoreo/openchoreo
+name: openchoreo-control-plane
+sources:
+- https://github.com/openchoreo/openchoreo
+type: application
+version: 0.14.0

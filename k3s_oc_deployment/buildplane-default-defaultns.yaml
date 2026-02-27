@@ -1,0 +1,16 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: BuildPlane
+metadata:
+  name: default
+  namespace: default
+  annotations:
+    openchoreo.dev/display-name: BuildPlane default
+    openchoreo.dev/description: BuildPlane for agent handshake
+spec:
+  agent:
+    enabled: true
+    clientCA:
+      secretRef:
+        name: buildplane-default-ca
+        namespace: default
+        key: ca.crt

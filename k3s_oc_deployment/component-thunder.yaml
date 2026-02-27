@@ -1,0 +1,28 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  name: thunder
+  namespace: wso2-cloud
+spec:
+  owner:
+    projectName: thunder
+
+  componentType: deployment/service
+  autoDeploy: true
+
+  parameters:
+    replicas: 1
+    port: 8090
+
+  workflow:
+    name: docker
+    systemParameters:
+      repository:
+        url: https://github.com/asgardeo/thunder
+        revision:
+          branch: main
+        appPath: .
+    parameters:
+      docker:
+        context: .
+        filePath: ./Dockerfile

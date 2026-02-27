@@ -27,3 +27,14 @@ gateway:
   httpsPort: 8443
   tls:
     enabled: false
+
+# Enable the bundled PostgreSQL StatefulSet for local development.
+# Thunder (deployed separately) and other components can connect to:
+#   host: <release-name>-postgresql  (e.g. openchoreo-cp-postgresql)
+#   port: 5432
+#   user: openchoreo / password: openchoreo
+# Databases created on first start: thunderdb, runtimedb, userdb
+# To configure Thunder to use PostgreSQL, set its database config in the
+# Thunder chart values pointing to this service.
+postgresql:
+  enabled: true
