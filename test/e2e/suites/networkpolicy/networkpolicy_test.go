@@ -189,21 +189,68 @@ var _ = Describe("NetworkPolicy Enforcement", Ordered, func() {
 
 	assertNamespaceLabels := func(ns, cpNamespace, project, environment string) {
 		Eventually(func(g Gomega) {
-			labels, err := framework.Kubectl(
+			cpLabel, err := framework.Kubectl(
 				kubeContext,
 				"get", "namespace", ns,
-				"-o", "jsonpath={.metadata.labels.openchoreo\\.dev/controlplane-namespace},{.metadata.labels.openchoreo\\.dev/project},{.metadata.labels.openchoreo\\.dev/environment}",
+				"-o", "jsonpath={.metadata.labels.openchoreo\\.dev/namespace}",
 			)
-			g.Expect(err).NotTo(HaveOccurred(), "failed to read labels for namespace %s", ns)
+			g.Expect(err).NotTo(HaveOccurred(), "failed to read v1.0.0 namespace label for namespace %s", ns)
 
-			parts := strings.SplitN(labels, ",", 3)
-			g.Expect(parts).To(HaveLen(3), "expected 3 label values from namespace %s, got: %s", ns, labels)
-			g.Expect(parts[0]).To(Equal(cpNamespace), "unexpected control plane label in namespace %s", ns)
-			g.Expect(parts[1]).To(Equal(project), "unexpected project label in namespace %s", ns)
-			g.Expect(parts[2]).To(Equal(environment), "unexpected environment label in namespace %s", ns)
+			if cpLabel == "" {
+				cpLabel, err = framework.Kubectl(
+					kubeContext,
+					"get", "namespace", ns,
+					"-o", "jsonpath={.metadata.labels.openchoreo\\.dev/controlplane-namespace}",
+				)
+				g.Expect(err).NotTo(HaveOccurred(), "failed to read legacy control plane label for namespace %s", ns)
+			}
+
+			projectLabel, err := framework.Kubectl(
+				kubeContext,
+				"get", "namespace", ns,
+				"-o", "jsonpath={.metadata.labels.openchoreo\\.dev/project}",
+			)
+			g.Expect(err).NotTo(HaveOccurred(), "failed to read project label for namespace %s", ns)
+
+			environmentLabel, err := framework.Kubectl(
+				kubeContext,
+				"get", "namespace", ns,
+				"-o", "jsonpath={.metadata.labels.openchoreo\\.dev/environment}",
+			)
+			g.Expect(err).NotTo(HaveOccurred(), "failed to read environment label for namespace %s", ns)
+
+			g.Expect(cpLabel).To(Equal(cpNamespace), "unexpected control plane label in namespace %s", ns)
+			g.Expect(projectLabel).To(Equal(project), "unexpected project label in namespace %s", ns)
+			g.Expect(environmentLabel).To(Equal(environment), "unexpected environment label in namespace %s", ns)
 		}, 2*time.Minute, 2*time.Second).Should(Succeed(),
 			"expected namespace labels in %s to match cp=%s, project=%s, env=%s",
 			ns, cpNamespace, project, environment,
+		)
+	}
+
+	assertExpectedNetworkPolicies := func(ns string, expected ...string) {
+		Eventually(func(g Gomega) {
+			output, err := framework.Kubectl(
+				kubeContext,
+				"get", "networkpolicy", "-n", ns,
+				"-o", `jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}`,
+			)
+			g.Expect(err).NotTo(HaveOccurred(), "failed to list NetworkPolicies in namespace %s", ns)
+
+			actual := make(map[string]struct{}, len(expected))
+			for _, name := range strings.Fields(output) {
+				actual[name] = struct{}{}
+			}
+
+			for _, name := range expected {
+				_, exists := actual[name]
+				g.Expect(exists).To(BeTrue(),
+					"expected NetworkPolicy %s to exist in namespace %s; actual policies: %v",
+					name, ns, strings.Fields(output),
+				)
+			}
+		}, 2*time.Minute, 2*time.Second).Should(Succeed(),
+			"expected NetworkPolicies not found in %s", ns,
 		)
 	}
 
@@ -396,31 +443,22 @@ var _ = Describe("NetworkPolicy Enforcement", Ordered, func() {
 				"pods in %s not running in time", ns)
 		}
 
-		By("verifying baseline NetworkPolicies exist in data plane namespaces")
-		for _, ns := range []string{dpAcmeProj1Dev, dpAcmeProj1Stg, dpAcmeProj2Dev, dpBetaProj1Dev} {
-			Eventually(func(g Gomega) {
-				framework.AssertResourceExists(g, kubeContext, ns, "networkpolicy", "openchoreo-deny-all-ingress")
-				framework.AssertResourceExists(g, kubeContext, ns, "networkpolicy", "openchoreo-egress-isolation")
-			}, 2*time.Minute, 2*time.Second).Should(Succeed(),
-				"baseline NetworkPolicies not found in %s", ns)
-		}
-
-		By("verifying per-component NetworkPolicies exist")
-		Eventually(func(g Gomega) {
-			framework.AssertResourceExists(g, kubeContext, dpAcmeProj1Dev, "networkpolicy", "openchoreo-comp-a-ingress")
-			framework.AssertResourceExists(g, kubeContext, dpAcmeProj1Dev, "networkpolicy", "openchoreo-comp-b-ingress")
-		}, 2*time.Minute, 2*time.Second).Should(Succeed(),
-			"per-component NetworkPolicies not found in acme/proj1/dev dp namespace")
-
-		Eventually(func(g Gomega) {
-			framework.AssertResourceExists(g, kubeContext, dpAcmeProj1Stg, "networkpolicy", "openchoreo-comp-a-ingress")
-		}, 2*time.Minute, 2*time.Second).Should(Succeed(),
-			"per-component NetworkPolicy not found in acme/proj1/staging dp namespace")
-
-		Eventually(func(g Gomega) {
-			framework.AssertResourceExists(g, kubeContext, dpBetaProj1Dev, "networkpolicy", "openchoreo-comp-d-ingress")
-		}, 2*time.Minute, 2*time.Second).Should(Succeed(),
-			"per-component NetworkPolicy not found in beta/proj1/dev dp namespace")
+		By("verifying generated NetworkPolicies exist in data plane namespaces")
+		assertExpectedNetworkPolicies(dpAcmeProj1Dev,
+			"openchoreo-client-a",
+			"openchoreo-comp-a",
+			"openchoreo-comp-b",
+		)
+		assertExpectedNetworkPolicies(dpAcmeProj1Stg,
+			"openchoreo-comp-a",
+		)
+		assertExpectedNetworkPolicies(dpAcmeProj2Dev,
+			"openchoreo-client-b",
+		)
+		assertExpectedNetworkPolicies(dpBetaProj1Dev,
+			"openchoreo-client-d",
+			"openchoreo-comp-d",
+		)
 
 		By("waiting until policy enforcement is observed on a blocked path")
 		assertSourcePodReady(dpAcmeProj2Dev, "openchoreo.dev/component=client-b", "main")

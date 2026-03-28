@@ -71,26 +71,48 @@ func AssertAllPodsRunning(g gomega.Gomega, kubeContext, namespace string) {
 	}
 }
 
-// GetDPNamespace discovers a data plane namespace by its control plane labels.
+// GetDPNamespace discovers a data plane namespace by its controller labels.
 // DP namespace names include a hash suffix and cannot be predicted, so we
-// query by label selectors instead.
+// query by label selectors instead. OpenChoreo v1.0.0 renamed the namespace
+// label from openchoreo.dev/controlplane-namespace to openchoreo.dev/namespace,
+// so this helper supports both shapes.
 func GetDPNamespace(kubeContext, cpNamespace, project, environment string) (string, error) {
-	selector := fmt.Sprintf(
-		"openchoreo.dev/controlplane-namespace=%s,openchoreo.dev/project=%s,openchoreo.dev/environment=%s",
-		cpNamespace, project, environment,
-	)
-	output, err := Kubectl(kubeContext,
-		"get", "namespace",
-		"-l", selector,
-		"-o", "jsonpath={.items[0].metadata.name}",
-	)
-	if err != nil {
-		return "", fmt.Errorf("failed to find dp namespace for cp=%s project=%s env=%s: %w", cpNamespace, project, environment, err)
+	selectors := []string{
+		fmt.Sprintf(
+			"openchoreo.dev/namespace=%s,openchoreo.dev/project=%s,openchoreo.dev/environment=%s",
+			cpNamespace, project, environment,
+		),
+		fmt.Sprintf(
+			"openchoreo.dev/controlplane-namespace=%s,openchoreo.dev/project=%s,openchoreo.dev/environment=%s",
+			cpNamespace, project, environment,
+		),
 	}
-	if output == "" {
-		return "", fmt.Errorf("no dp namespace found for cp=%s project=%s env=%s", cpNamespace, project, environment)
+
+	var lastErr error
+	for _, selector := range selectors {
+		output, err := Kubectl(kubeContext,
+			"get", "namespace",
+			"-l", selector,
+			"-o", "jsonpath={range .items[*]}{.metadata.name}{\"\\n\"}{end}",
+		)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		name := strings.TrimSpace(output)
+		if name == "" {
+			continue
+		}
+
+		return strings.Split(name, "\n")[0], nil
 	}
-	return output, nil
+
+	if lastErr != nil {
+		return "", fmt.Errorf("failed to find dp namespace for cp=%s project=%s env=%s: %w", cpNamespace, project, environment, lastErr)
+	}
+
+	return "", fmt.Errorf("no dp namespace found for cp=%s project=%s env=%s", cpNamespace, project, environment)
 }
 
 // AssertResourceExists checks that a named resource exists in the namespace.

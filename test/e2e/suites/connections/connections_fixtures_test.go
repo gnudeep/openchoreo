@@ -62,47 +62,42 @@ func cpNamespaceYAML() string {
 }
 
 func platformResourcesYAML(cpNamespace string, environments, projects []string) string {
-	promotionPaths := make([]openchoreov1alpha1.PromotionPath, 0)
+	promotionPaths := make([]map[string]any, 0)
+	promotionPath := func(source string, target string) map[string]any {
+		return map[string]any{
+			"sourceEnvironmentRef": map[string]any{
+				"name": source,
+			},
+			"targetEnvironmentRefs": []map[string]any{{
+				"name": target,
+			}},
+		}
+	}
 
 	if len(environments) == 0 {
-		promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-			SourceEnvironmentRef: "development",
-			TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
-				Name:             "development",
-				RequiresApproval: false,
-			}},
-		})
+		promotionPaths = append(promotionPaths, promotionPath("development", "development"))
 	} else if len(environments) == 1 {
-		promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-			SourceEnvironmentRef: environments[0],
-			TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
-				Name:             environments[0],
-				RequiresApproval: false,
-			}},
-		})
+		promotionPaths = append(promotionPaths, promotionPath(environments[0], environments[0]))
 	} else {
 		for i := 0; i < len(environments)-1; i++ {
-			promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-				SourceEnvironmentRef: environments[i],
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
-					Name:             environments[i+1],
-					RequiresApproval: false,
-				}},
-			})
+			promotionPaths = append(promotionPaths, promotionPath(environments[i], environments[i+1]))
 		}
 	}
 
 	docs := []any{
-		&openchoreov1alpha1.DeploymentPipeline{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "default",
-				Namespace: cpNamespace,
-				Labels: map[string]string{
+		map[string]any{
+			"apiVersion": openChoreoAPIVer,
+			"kind":       "DeploymentPipeline",
+			"metadata": map[string]any{
+				"name":      "default",
+				"namespace": cpNamespace,
+				"labels": map[string]string{
 					"openchoreo.dev/name": "default",
 				},
 			},
-			Spec: openchoreov1alpha1.DeploymentPipelineSpec{PromotionPaths: promotionPaths},
+			"spec": map[string]any{
+				"promotionPaths": promotionPaths,
+			},
 		},
 	}
 
@@ -127,16 +122,21 @@ func platformResourcesYAML(cpNamespace string, environments, projects []string) 
 	}
 
 	for _, proj := range projects {
-		docs = append(docs, &openchoreov1alpha1.Project{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      proj,
-				Namespace: cpNamespace,
-				Labels: map[string]string{
+		docs = append(docs, map[string]any{
+			"apiVersion": openChoreoAPIVer,
+			"kind":       "Project",
+			"metadata": map[string]any{
+				"name":      proj,
+				"namespace": cpNamespace,
+				"labels": map[string]string{
 					"openchoreo.dev/name": proj,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectSpec{DeploymentPipelineRef: "default"},
+			"spec": map[string]any{
+				"deploymentPipelineRef": map[string]any{
+					"name": "default",
+				},
+			},
 		})
 	}
 
@@ -144,7 +144,7 @@ func platformResourcesYAML(cpNamespace string, environments, projects []string) 
 }
 
 // componentTypeYAML returns a ComponentType that renders Deployment + Service + HTTPRoute (internal)
-// and supports connection env var injection via connections.toContainerEnv().
+// and injects resolved dependency env vars into the rendered Deployment.
 func componentTypeYAML(cpNamespace string) string {
 	deploymentTemplate := map[string]any{
 		"apiVersion": "apps/v1",
@@ -155,7 +155,7 @@ func componentTypeYAML(cpNamespace string) string {
 			"labels":    "${metadata.labels}",
 		},
 		"spec": map[string]any{
-			"replicas": "${envOverrides.replicas}",
+			"replicas": 1,
 			"selector": map[string]any{
 				"matchLabels": "${metadata.podSelectors}",
 			},
@@ -168,7 +168,7 @@ func componentTypeYAML(cpNamespace string) string {
 						"name":  "main",
 						"image": "${workload.container.image}",
 						"args":  "${has(workload.container.args) ? workload.container.args : oc_omit()}",
-						"env":   "${size(connections.envVars) > 0 ? connections.toContainerEnv() : oc_omit()}",
+						"env":   "${size(dependencies.envVars) > 0 ? dependencies.envVars : oc_omit()}",
 					}},
 				},
 			},
@@ -230,30 +230,31 @@ func componentTypeYAML(cpNamespace string) string {
 		},
 	}
 
-	ct := &openchoreov1alpha1.ComponentType{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ComponentType"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "e2e-conn-service",
-			Namespace: cpNamespace,
+	ct := map[string]any{
+		"apiVersion": openChoreoAPIVer,
+		"kind":       "ComponentType",
+		"metadata": map[string]any{
+			"name":      "e2e-conn-service",
+			"namespace": cpNamespace,
 		},
-		Spec: openchoreov1alpha1.ComponentTypeSpec{
-			WorkloadType: "deployment",
-			Validations: []openchoreov1alpha1.ValidationRule{{
-				Rule:    "${size(workload.endpoints) > 0}",
-				Message: "e2e-conn-service must have at least one endpoint.",
+		"spec": map[string]any{
+			"workloadType": "deployment",
+			"validations": []any{map[string]any{
+				"rule":    "${size(workload.endpoints) > 0}",
+				"message": "e2e-conn-service must have at least one endpoint.",
 			}},
-			Schema: openchoreov1alpha1.ComponentTypeSchema{
-				Parameters:   mustRawExtension(map[string]any{}),
-				EnvOverrides: mustRawExtension(map[string]any{"replicas": "integer | default=1"}),
-			},
-			Resources: []openchoreov1alpha1.ResourceTemplate{
-				{ID: "deployment", Template: mustRawExtension(deploymentTemplate)},
-				{ID: "service", IncludeWhen: "${size(workload.endpoints) > 0}", Template: mustRawExtension(serviceTemplate)},
-				{
-					ID:       "httproute-internal",
-					ForEach:  `${workload.endpoints.transformList(name, ep, ("internal" in ep.visibility && ep.type in ["HTTP", "REST", "GraphQL", "Websocket"]) ? [name] : []).flatten()}`,
-					Var:      "endpoint",
-					Template: mustRawExtension(httpRouteInternalTemplate),
+			"resources": []any{
+				map[string]any{"id": "deployment", "template": deploymentTemplate},
+				map[string]any{
+					"id":          "service",
+					"includeWhen": "${size(workload.endpoints) > 0}",
+					"template":    serviceTemplate,
+				},
+				map[string]any{
+					"id":       "httproute-internal",
+					"forEach":  `${workload.endpoints.transformList(name, ep, ("internal" in ep.visibility && ep.type in ["HTTP", "REST", "GraphQL", "Websocket"]) ? [name] : []).flatten()}`,
+					"var":      "endpoint",
+					"template": httpRouteInternalTemplate,
 				},
 			},
 		},
@@ -280,48 +281,58 @@ type connectionDef struct {
 	envPort            string
 }
 
-// populateEndpoints sets workload endpoints from the given endpoint definitions.
-func populateEndpoints(workload *openchoreov1alpha1.Workload, endpoints map[string]endpointDef) {
+func buildWorkloadEndpoints(endpoints map[string]endpointDef) map[string]any {
 	if len(endpoints) == 0 {
-		return
+		return nil
 	}
-	workload.Spec.Endpoints = make(map[string]openchoreov1alpha1.WorkloadEndpoint, len(endpoints))
+
+	result := make(map[string]any, len(endpoints))
 	for epName, ep := range endpoints {
-		visibility := make([]openchoreov1alpha1.EndpointVisibility, 0, len(ep.visibility))
-		for _, v := range ep.visibility {
-			visibility = append(visibility, openchoreov1alpha1.EndpointVisibility(v))
+		endpoint := map[string]any{
+			"type": ep.epType,
+			"port": ep.port,
 		}
-		workload.Spec.Endpoints[epName] = openchoreov1alpha1.WorkloadEndpoint{
-			Type:       openchoreov1alpha1.EndpointType(ep.epType),
-			Port:       int32(ep.port),
-			Visibility: visibility,
+		if len(ep.visibility) > 0 {
+			endpoint["visibility"] = ep.visibility
 		}
+		result[epName] = endpoint
 	}
+	return result
 }
 
-// populateConnections sets workload connections from the given connection definitions.
-func populateConnections(workload *openchoreov1alpha1.Workload, connections []connectionDef) {
+func buildWorkloadDependencies(connections []connectionDef) map[string]any {
 	if len(connections) == 0 {
-		return
+		return nil
 	}
-	workload.Spec.Connections = make([]openchoreov1alpha1.WorkloadConnection, 0, len(connections))
+
+	endpoints := make([]any, 0, len(connections))
 	for _, conn := range connections {
-		wc := openchoreov1alpha1.WorkloadConnection{
-			Namespace:  conn.namespace,
-			Project:    conn.project,
-			Component:  conn.component,
-			Endpoint:   conn.endpoint,
-			Visibility: openchoreov1alpha1.EndpointVisibility(conn.visibility),
-			EnvBindings: openchoreov1alpha1.ConnectionEnvBindings{
-				Address: conn.envURL,
-				Host:    conn.envHost,
-				Port:    conn.envPort,
-			},
+		dependency := map[string]any{
+			"component":   conn.component,
+			"name":        conn.endpoint,
+			"visibility":  conn.visibility,
+			"envBindings": map[string]any{},
 		}
-		if len(conn.environmentMapping) > 0 {
-			wc.EnvironmentMapping = openchoreov1alpha1.EnvironmentMapping(conn.environmentMapping)
+		if conn.project != "" {
+			dependency["project"] = conn.project
 		}
-		workload.Spec.Connections = append(workload.Spec.Connections, wc)
+
+		envBindings := dependency["envBindings"].(map[string]any)
+		if conn.envURL != "" {
+			envBindings["address"] = conn.envURL
+		}
+		if conn.envHost != "" {
+			envBindings["host"] = conn.envHost
+		}
+		if conn.envPort != "" {
+			envBindings["port"] = conn.envPort
+		}
+
+		endpoints = append(endpoints, dependency)
+	}
+
+	return map[string]any{
+		"endpoints": endpoints,
 	}
 }
 
@@ -350,31 +361,35 @@ func componentWithConnectionsYAML(
 		},
 	}
 
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: cpNamespace,
-			Labels: map[string]string{
+	workloadSpec := map[string]any{
+		"owner": map[string]any{
+			"projectName":   project,
+			"componentName": name,
+		},
+		"container": map[string]any{
+			"image": image,
+			"args":  args,
+		},
+	}
+	if builtEndpoints := buildWorkloadEndpoints(endpoints); builtEndpoints != nil {
+		workloadSpec["endpoints"] = builtEndpoints
+	}
+	if builtDependencies := buildWorkloadDependencies(connections); builtDependencies != nil {
+		workloadSpec["dependencies"] = builtDependencies
+	}
+
+	workload := map[string]any{
+		"apiVersion": openChoreoAPIVer,
+		"kind":       "Workload",
+		"metadata": map[string]any{
+			"name":      name,
+			"namespace": cpNamespace,
+			"labels": map[string]string{
 				"openchoreo.dev/name": name,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
-				ProjectName:   project,
-				ComponentName: name,
-			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
-					Image: image,
-					Args:  args,
-				},
-			},
-		},
+		"spec": workloadSpec,
 	}
-
-	populateEndpoints(workload, endpoints)
-	populateConnections(workload, connections)
 
 	return mustYAMLDocs(comp, workload)
 }
@@ -386,31 +401,35 @@ func workloadOnlyYAML(
 	endpoints map[string]endpointDef,
 	connections []connectionDef,
 ) string {
-	workload := &openchoreov1alpha1.Workload{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Workload"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: cpNamespace,
-			Labels: map[string]string{
+	workloadSpec := map[string]any{
+		"owner": map[string]any{
+			"projectName":   project,
+			"componentName": name,
+		},
+		"container": map[string]any{
+			"image": image,
+			"args":  args,
+		},
+	}
+	if builtEndpoints := buildWorkloadEndpoints(endpoints); builtEndpoints != nil {
+		workloadSpec["endpoints"] = builtEndpoints
+	}
+	if builtDependencies := buildWorkloadDependencies(connections); builtDependencies != nil {
+		workloadSpec["dependencies"] = builtDependencies
+	}
+
+	workload := map[string]any{
+		"apiVersion": openChoreoAPIVer,
+		"kind":       "Workload",
+		"metadata": map[string]any{
+			"name":      name,
+			"namespace": cpNamespace,
+			"labels": map[string]string{
 				"openchoreo.dev/name": name,
 			},
 		},
-		Spec: openchoreov1alpha1.WorkloadSpec{
-			Owner: openchoreov1alpha1.WorkloadOwner{
-				ProjectName:   project,
-				ComponentName: name,
-			},
-			WorkloadTemplateSpec: openchoreov1alpha1.WorkloadTemplateSpec{
-				Container: openchoreov1alpha1.Container{
-					Image: image,
-					Args:  args,
-				},
-			},
-		},
+		"spec": workloadSpec,
 	}
-
-	populateEndpoints(workload, endpoints)
-	populateConnections(workload, connections)
 
 	return mustYAMLDocs(workload)
 }

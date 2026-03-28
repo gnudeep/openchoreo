@@ -130,7 +130,8 @@ func nonOCPodsYAML() string {
 			Name:      "gateway-proxy",
 			Namespace: nsGateway,
 			Labels: map[string]string{
-				"app": "gateway-proxy",
+				"app":                             "gateway-proxy",
+				"openchoreo.dev/system-component": "true",
 			},
 		},
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{
@@ -146,49 +147,44 @@ func nonOCPodsYAML() string {
 // platformResourcesYAML returns the platform resources for a given CP namespace.
 // Each CP namespace gets a DeploymentPipeline, Environments, and Projects.
 func platformResourcesYAML(cpNamespace string, environments, projects []string) string {
-	promotionPaths := make([]openchoreov1alpha1.PromotionPath, 0)
+	promotionPaths := make([]map[string]any, 0)
+	promotionPath := func(source string, target string) map[string]any {
+		return map[string]any{
+			"sourceEnvironmentRef": map[string]any{
+				"name": source,
+			},
+			"targetEnvironmentRefs": []map[string]any{{
+				"name": target,
+			}},
+		}
+	}
 
 	// Keep promotionPaths non-empty. Empty paths prevent component reconciliation
 	// and break project/deployment pipeline finalization in teardown.
 	if len(environments) == 0 {
-		promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-			SourceEnvironmentRef: "development",
-			TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
-				Name:             "development",
-				RequiresApproval: false,
-			}},
-		})
+		promotionPaths = append(promotionPaths, promotionPath("development", "development"))
 	} else if len(environments) == 1 {
-		promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-			SourceEnvironmentRef: environments[0],
-			TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
-				Name:             environments[0],
-				RequiresApproval: false,
-			}},
-		})
+		promotionPaths = append(promotionPaths, promotionPath(environments[0], environments[0]))
 	} else {
 		for i := 0; i < len(environments)-1; i++ {
-			promotionPaths = append(promotionPaths, openchoreov1alpha1.PromotionPath{
-				SourceEnvironmentRef: environments[i],
-				TargetEnvironmentRefs: []openchoreov1alpha1.TargetEnvironmentRef{{
-					Name:             environments[i+1],
-					RequiresApproval: false,
-				}},
-			})
+			promotionPaths = append(promotionPaths, promotionPath(environments[i], environments[i+1]))
 		}
 	}
 
 	docs := []any{
-		&openchoreov1alpha1.DeploymentPipeline{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "DeploymentPipeline"},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "default",
-				Namespace: cpNamespace,
-				Labels: map[string]string{
+		map[string]any{
+			"apiVersion": openChoreoAPIVer,
+			"kind":       "DeploymentPipeline",
+			"metadata": map[string]any{
+				"name":      "default",
+				"namespace": cpNamespace,
+				"labels": map[string]string{
 					"openchoreo.dev/name": "default",
 				},
 			},
-			Spec: openchoreov1alpha1.DeploymentPipelineSpec{PromotionPaths: promotionPaths},
+			"spec": map[string]any{
+				"promotionPaths": promotionPaths,
+			},
 		},
 	}
 
@@ -213,16 +209,21 @@ func platformResourcesYAML(cpNamespace string, environments, projects []string) 
 	}
 
 	for _, proj := range projects {
-		docs = append(docs, &openchoreov1alpha1.Project{
-			TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "Project"},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      proj,
-				Namespace: cpNamespace,
-				Labels: map[string]string{
+		docs = append(docs, map[string]any{
+			"apiVersion": openChoreoAPIVer,
+			"kind":       "Project",
+			"metadata": map[string]any{
+				"name":      proj,
+				"namespace": cpNamespace,
+				"labels": map[string]string{
 					"openchoreo.dev/name": proj,
 				},
 			},
-			Spec: openchoreov1alpha1.ProjectSpec{DeploymentPipelineRef: "default"},
+			"spec": map[string]any{
+				"deploymentPipelineRef": map[string]any{
+					"name": "default",
+				},
+			},
 		})
 	}
 
@@ -242,7 +243,7 @@ func componentTypesYAML(cpNamespace string) string {
 			"labels":    "${metadata.labels}",
 		},
 		"spec": map[string]any{
-			"replicas": "${envOverrides.replicas}",
+			"replicas": 1,
 			"selector": map[string]any{
 				"matchLabels": "${metadata.podSelectors}",
 			},
@@ -277,47 +278,45 @@ func componentTypesYAML(cpNamespace string) string {
 		},
 	}
 
-	e2eServiceCT := &openchoreov1alpha1.ComponentType{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ComponentType"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "e2e-service",
-			Namespace: cpNamespace,
+	e2eServiceCT := map[string]any{
+		"apiVersion": openChoreoAPIVer,
+		"kind":       "ComponentType",
+		"metadata": map[string]any{
+			"name":      "e2e-service",
+			"namespace": cpNamespace,
 		},
-		Spec: openchoreov1alpha1.ComponentTypeSpec{
-			WorkloadType: "deployment",
-			Validations: []openchoreov1alpha1.ValidationRule{{
-				Rule:    "${size(workload.endpoints) > 0}",
-				Message: "e2e-service must have at least one endpoint.",
+		"spec": map[string]any{
+			"workloadType": "deployment",
+			"validations": []any{map[string]any{
+				"rule":    "${size(workload.endpoints) > 0}",
+				"message": "e2e-service must have at least one endpoint.",
 			}},
-			Schema: openchoreov1alpha1.ComponentTypeSchema{
-				Parameters:   mustRawExtension(map[string]any{}),
-				EnvOverrides: mustRawExtension(map[string]any{"replicas": "integer | default=1"}),
-			},
-			Resources: []openchoreov1alpha1.ResourceTemplate{
-				{ID: "deployment", Template: mustRawExtension(deploymentTemplate)},
-				{ID: "service", IncludeWhen: "${size(workload.endpoints) > 0}", Template: mustRawExtension(serviceTemplate)},
+			"resources": []any{
+				map[string]any{"id": "deployment", "template": deploymentTemplate},
+				map[string]any{
+					"id":          "service",
+					"includeWhen": "${size(workload.endpoints) > 0}",
+					"template":    serviceTemplate,
+				},
 			},
 		},
 	}
 
-	e2eWorkerCT := &openchoreov1alpha1.ComponentType{
-		TypeMeta: metav1.TypeMeta{APIVersion: openChoreoAPIVer, Kind: "ComponentType"},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "e2e-worker",
-			Namespace: cpNamespace,
+	e2eWorkerCT := map[string]any{
+		"apiVersion": openChoreoAPIVer,
+		"kind":       "ComponentType",
+		"metadata": map[string]any{
+			"name":      "e2e-worker",
+			"namespace": cpNamespace,
 		},
-		Spec: openchoreov1alpha1.ComponentTypeSpec{
-			WorkloadType: "deployment",
-			Validations: []openchoreov1alpha1.ValidationRule{{
-				Rule:    "${size(workload.endpoints) == 0}",
-				Message: "e2e-worker must not have endpoints.",
+		"spec": map[string]any{
+			"workloadType": "deployment",
+			"validations": []any{map[string]any{
+				"rule":    "${size(workload.endpoints) == 0}",
+				"message": "e2e-worker must not have endpoints.",
 			}},
-			Schema: openchoreov1alpha1.ComponentTypeSchema{
-				Parameters:   mustRawExtension(map[string]any{}),
-				EnvOverrides: mustRawExtension(map[string]any{"replicas": "integer | default=1"}),
-			},
-			Resources: []openchoreov1alpha1.ResourceTemplate{
-				{ID: "deployment", Template: mustRawExtension(deploymentTemplate)},
+			"resources": []any{
+				map[string]any{"id": "deployment", "template": deploymentTemplate},
 			},
 		},
 	}
