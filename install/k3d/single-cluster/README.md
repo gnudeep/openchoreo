@@ -80,6 +80,7 @@ helm upgrade --install kgateway oci://cr.kgateway.dev/kgateway-dev/charts/kgatew
 ### Thunder (Identity Provider)
 
 Bootstrap scripts auto-configure the org, users, groups, and OAuth apps on first startup.
+When upgrading an existing Thunder release, re-run the setup reconcile helper immediately after the Helm upgrade to refresh the setup hook ConfigMaps, seed any missing SQLite DB files from the upgraded image, and rerun `setup.sh`.
 
 ```bash
 helm upgrade --install thunder oci://ghcr.io/asgardeo/helm-charts/thunder \
@@ -87,6 +88,9 @@ helm upgrade --install thunder oci://ghcr.io/asgardeo/helm-charts/thunder \
   --create-namespace \
   --version 0.24.0 \
   --values install/k3d/common/values-thunder.yaml
+
+# Required only when upgrading an existing Thunder release.
+bash install/k3d/reconcile-thunder-upgrade.sh --release thunder --namespace thunder
 ```
 
 ### CoreDNS Rewrite

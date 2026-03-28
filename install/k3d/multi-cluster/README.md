@@ -70,6 +70,12 @@ helm upgrade --install thunder oci://ghcr.io/asgardeo/helm-charts/thunder \
   --create-namespace \
   --version 0.24.0 \
   --values install/k3d/common/values-thunder.yaml
+
+# Required only when upgrading an existing Thunder release.
+bash install/k3d/reconcile-thunder-upgrade.sh \
+  --kube-context k3d-openchoreo-cp \
+  --release thunder \
+  --namespace thunder
 ```
 
 ### CoreDNS Rewrite

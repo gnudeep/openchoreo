@@ -576,14 +576,36 @@ install_thunder() {
     log_info "Installing Thunder ($THUNDER_VERSION)..."
 
     local thunder_values="$SCRIPT_DIR/../k3d/common/values-thunder.yaml"
+    local thunder_reconcile_script="$SCRIPT_DIR/../k3d/reconcile-thunder-upgrade.sh"
+    local thunder_release_exists_before_upgrade="false"
+
     if [[ ! -f "$thunder_values" ]]; then
         # Inside container
         thunder_values="/home/openchoreo/install/k3d/common/values-thunder.yaml"
     fi
 
+    if [[ ! -f "$thunder_reconcile_script" ]]; then
+        thunder_reconcile_script="/home/openchoreo/install/k3d/reconcile-thunder-upgrade.sh"
+    fi
+
+    if helm_release_exists "thunder" "$THUNDER_NS"; then
+        thunder_release_exists_before_upgrade="true"
+        log_info "Detected existing Thunder release - setup hooks will be reconciled after the Helm upgrade"
+    fi
+
     install_helm_chart "thunder" "oci://ghcr.io/asgardeo/helm-charts/thunder" "$THUNDER_NS" "true" "false" "true" "600" \
         "--version" "$THUNDER_VERSION" \
         "--values" "$thunder_values"
+
+    if [[ "$thunder_release_exists_before_upgrade" == "true" ]]; then
+        if [[ ! -f "$thunder_reconcile_script" ]]; then
+            log_error "Thunder upgrade reconcile script not found: $thunder_reconcile_script"
+            return 1
+        fi
+
+        log_info "Reconciling Thunder setup resources after Helm upgrade..."
+        bash "$thunder_reconcile_script" --release "thunder" --namespace "$THUNDER_NS" --timeout "600"
+    fi
 
     log_success "Thunder installed"
 }
